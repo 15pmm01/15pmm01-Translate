@@ -18,6 +18,10 @@ To build with local copies of ECJ 4.6.1, ProGuard 6.2.2, the CLDC 1.1 and MIDP 2
 
 The script compiles against the Java ME and Symbian eSWT APIs and uses ProGuard to generate CLDC stack maps. The phone provides the eSWT implementation. The output is `15pmm01-Translate.jar`.
 
+## Download
+
+In addition to the releases here on Github, this app can be downloaded from the 15pmm01 Archive directly from vintage phones: http://archive.15pmm01.com/search/?q=15pmm01-Translate&type=j2me
+
 ## AI assistance disclosure
 
 This maintained revival was developed with substantial assistance from
