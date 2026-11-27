@@ -4,7 +4,6 @@
 
 
 import java.util.Enumeration;
-import java.util.Vector;
 
 import cc.nnproject.json.JSONObject;
 
@@ -19,7 +18,6 @@ public class TranslateThread extends Thread {
 	public TranslateThread(ITranslateUI ui) {
 		super("Translate Thread");
 		this.ui = ui;
-		this.engine = "google";
 	}
 
 	public final void run() {
@@ -65,36 +63,14 @@ public class TranslateThread extends Thread {
 		this.i = i;
 	}
 
-	public void stop() {
-		b = false;
-		i = 0;
-	}
-
 	private String lastInput;
 	private String lastTranslated;
-	private String engine;
-	private String instance;
-	private String proxy;
-	
-	public void setEngine(String e) {
-		engine = e;
-	}
-	
-	public void setInstance(String inst) {
-		instance = inst;
-	}
-
-	public void setProxy(String s) {
-		proxy = s;
-	}
-
 	protected void action() {
 		if (d) {
 			d = false;
-			engine = Translate.engine;
 			ui.setDownloading(true);
 			try {
-				ui.setLanguages(getTargetLanguages(engine));
+				ui.setLanguages(getTargetLanguages());
 				ui.downloadingDone();
 			} catch (Exception e) {
 				ui.downloadingError(e.toString());
@@ -112,20 +88,12 @@ public class TranslateThread extends Thread {
 		if (lastInput != null && lastInput.equals(s) && lastTranslated != null) return;
 		lastInput = s;
 		ui.sync();
-		if (s == null || s.length() < 2) return;
-		if (engine == null) {
-			ui.setText("No engine set!");
-			return;
-		}
+		if (s == null || s.trim().length() == 0) return;
 		ui.setTranslating(true);
-		//ui.setText("Loading..");
 		String from = ui.getFromLang();
 		String to = ui.getToLang();
-		String req = instance + "/api/translate/?engine="+engine+"&from=" + from + "&to=" + to + "&text=" + Translate.encodeURL(s);
-		//System.out.println(req);
-		if (Translate.useProxy && proxy != null && proxy.length() > 0) {
-			req = proxy + Translate.encodeURL(req);
-		}
+		String req = proxyRequest("/api/translate/?engine=google&from=" + from
+				+ "&to=" + to + "&text=" + Translate.encodeURL(s));
 	    try {
 			String r = Translate.get(req);
 			if (r.startsWith("{")) {
@@ -140,6 +108,7 @@ public class TranslateThread extends Thread {
 			ui.setText(r);
 			ui.sync();
 		} catch (Throwable e) {
+			lastTranslated = null;
 			ui.setText("Error!");
 			ui.sync();
 			ui.msg("Translation failed\n" + e.toString());
@@ -147,105 +116,30 @@ public class TranslateThread extends Thread {
 		ui.setTranslating(false);
 		Translate.save();
 	}
-	/*
-	public String[][] getSourceLanguages(String en) throws IOException {
-		if (en == null) {
-			en = engine;
-		}
-		if (en.equals("bing")) {
-			return BingLanguages.SUPPORTED_LANGUAGES;
-		} else {
-			String req = "https://" + instance + "/api/source_languages/?engine="+engine;
-			if (proxy != null && proxy.length() > 0) {
-				req = proxy + Util.encodeURL(req);
-			}
-			return parseLanguages(Util.get(req));
-		}
+	static String proxyRequest(String path) {
+		return Translate.proxyUrl + Translate.encodeURL("https://simplytranslate.org" + path);
 	}
-	*/
-	public String[][] getTargetLanguages(String en) throws Exception {
-		if (en == null) {
-			en = engine;
-		}
-		if (en.equals("bing")) {
-			return Translate.LANGUAGES;
-		} else {
-			String req = instance + "/api/target_languages/?engine="+engine;
-			if (Translate.useProxy && proxy != null && proxy.length() > 0) {
-				req = proxy + Translate.encodeURL(req);
-			}
-			String r = Translate.get(req);
-			if (r.indexOf("Not Found") != -1) {
-				req = instance + "/api/get_languages/?engine="+engine;
-				if (Translate.useProxy && proxy != null && proxy.length() > 0) {
-					req = proxy + Translate.encodeURL(req);
-				}
-				r = Translate.get(req);
-			}
-			return parseLanguages(r);
-		}
-	}
-	
-	private String[][] parseLanguages(String s) throws Exception {
-		s = s.trim();
-		String[][] bing = Translate.LANGUAGES;
-		//System.out.println(s);
-		if (s.startsWith("{")) {
-			JSONObject r = JSONObject.parseObject(s);
-			int l = r.size();
-			String[][] res = new String[l][2];
-			int i = 0;
-			for (Enumeration en = r.keys(); en.hasMoreElements(); ) {
-				String k = (String)en.nextElement();
-				String n = r.getString(k);
-				for (int j = 0; j < bing.length; j++) {
-					if (bing[j][0].equalsIgnoreCase(k)) {
-						n = bing[j][1];
-						break;
-					}
-				}
-				res[i++] = new String[] { k, n };
-			}
-			
-			return res;
-		}
-		if (s.length() == 0) {
-			throw new Exception("Empty response");
-		}
-		Vector v = new Vector();
-		String[] sr = Translate.split(Translate.cut(s, "\r"), '\n');
-		for (int i = 0; i < sr.length; i++) {
-			//System.out.println(sr[i]);
-			if (sr[i].length() == 0) continue;
-			if (sr[i].indexOf("<script") != -1) {
-				if (sr[i].indexOf("</script>") == -1) continue;
-				while (sr[i].indexOf("</script>") != -1) {
-					sr[i] = sr[i].substring(sr[i].indexOf("</script>")+9);
-				}
-				//System.out.println("R: " + sr[i]);
-				if (sr[i].length() == 0) continue;
-			}
-			String n = sr[i];
-			String l = sr[i+1];
-			for (int j = 0; j < bing.length; j++) {
-				if (bing[j][0].equalsIgnoreCase(l)) {
-					n = bing[j][1];
+
+	private String[][] getTargetLanguages() throws Exception {
+		String body = Translate.get(proxyRequest("/api/target_languages/?engine=google"));
+		JSONObject languages = JSONObject.parseObject(body);
+		String[][] result = new String[languages.size()][2];
+		if (result.length == 0) throw new Exception("Empty language list");
+		int index = 0;
+		for (Enumeration en = languages.keys(); en.hasMoreElements(); ) {
+			String code = (String) en.nextElement();
+			String name = languages.getString(code);
+			for (int i = 0; i < Translate.LANGUAGES.length; i++) {
+				if (Translate.LANGUAGES[i][0].equalsIgnoreCase(code)) {
+					name = Translate.LANGUAGES[i][1];
 					break;
 				}
 			}
-			v.addElement(new String[] { l, n });
-			i++;
+			result[index++] = new String[] { code, name };
 		}
-		Object[] vv = new Object[v.size()];
-		v.copyInto(vv);
-		String[][] res = new String[vv.length][2];
-		v = null;
-		for (int i = 0; i < vv.length; i++) {
-			res[i] = (String[]) vv[i];
-		}
-		return res;
+		return result;
 	}
-	
+
 	public void clearLastInput() {
 		lastInput = null;
 	}

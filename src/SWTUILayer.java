@@ -4,7 +4,7 @@
 //#ifndef NO_SWT
 
 public class SWTUILayer {
-	
+
 	public static ITranslateUI init() {
 		return TranslateSWTUI._init();
 	}

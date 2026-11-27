@@ -1,0 +1,10 @@
+Manifest-Version: 1.0
+MIDlet-Name: 15pmm01 Translate
+MIDlet-Version: 1.0.0
+MIDlet-Vendor: 15pmm01
+MIDlet-Info-URL: http://translate.15pmm01.com/
+MIDlet-Icon: /icon.png
+MIDlet-1: 15pmm01 Translate,/icon.png,Translate
+MicroEdition-Configuration: CLDC-1.1
+MicroEdition-Profile: MIDP-2.0
+Translate-Proxy-URL: http://translate.15pmm01.com/?

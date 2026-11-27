@@ -3,22 +3,11 @@
  * Copyright (c) 2021 Fyodor Ryzhov
  */
 //#ifndef NO_SWT
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-
-import javax.microedition.io.Connector;
-import javax.microedition.io.HttpConnection;
-import javax.microedition.media.Player;
-import javax.microedition.media.control.VolumeControl;
-import javax.microedition.media.PlayerListener;
 import javax.microedition.rms.RecordStore;
-import javax.microedition.media.Manager;
 
 import org.eclipse.ercp.swt.mobile.Command;
 import org.eclipse.ercp.swt.mobile.MobileDevice;
 import org.eclipse.ercp.swt.mobile.MobileShell;
-import org.eclipse.ercp.swt.mobile.QueryDialog;
 import org.eclipse.ercp.swt.mobile.ScreenEvent;
 import org.eclipse.ercp.swt.mobile.ScreenListener;
 import org.eclipse.ercp.swt.mobile.SortedList;
@@ -54,7 +43,6 @@ import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
-import org.eclipse.swt.widgets.FontDialog;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.MessageBox;
@@ -64,9 +52,9 @@ import org.eclipse.swt.widgets.Text;
 import com.nokia.mid.ui.Clipboard;
 
 public class TranslateSWTUI
-		implements Runnable, SelectionListener, ITranslateUI, ScreenListener, ControlListener, FocusListener, TraverseListener, PaintListener, ModifyListener, PlayerListener, KeyListener {
-	
-	public static final String name = "Translate v2";
+		implements Runnable, SelectionListener, ITranslateUI, ScreenListener, ControlListener, FocusListener, TraverseListener, PaintListener, ModifyListener, KeyListener {
+
+	public static final String name = "15pmm01 Translate";
 	public static final String setsrms = "gtsets";
 
 	private static final String model = System.getProperty("microedition.platform");
@@ -93,14 +81,14 @@ public class TranslateSWTUI
 				if (ev.widget == inLangsList) {
 
 					comboReset();
-					
+
 					Translate.setSelected(in = Translate.getLangFromName(inLangsList.getSelection()[0]),
 							out = comboTo.getSelectionIndex());
 					to = Translate.langs[in][0];
 					from = Translate.langs[out][0];
 					comboFrom.select(in);
 					Translate.save();
-					
+
 					translateThread.clearLastInput();
 					inLangsList.dispose();
 					inLangsList = null;
@@ -115,14 +103,14 @@ public class TranslateSWTUI
 					comboFrom.setVisible(true);
 				} else if (ev.widget == outLangsList) {
 					comboReset();
-					
-					Translate.setSelected(in = comboFrom.getSelectionIndex(), 
+
+					Translate.setSelected(in = comboFrom.getSelectionIndex(),
 							out = Translate.getLangFromName(outLangsList.getSelection()[0]));
 					to = Translate.langs[in][0];
 					from = Translate.langs[out][0];
 					comboTo.select(out);
 					Translate.save();
-					
+
 					translateThread.clearLastInput();
 					outLangsList.dispose();
 					outLangsList = null;
@@ -155,10 +143,10 @@ public class TranslateSWTUI
 				translateThread.clearLastInput();
 				translateThread.schedule();
 			} else if (ev.widget == outLangsDoneCmd) {
-				
+
 				comboReset();
 				/*
-				Translate.setSelected(in = comboFrom.getSelectionIndex(), 
+				Translate.setSelected(in = comboFrom.getSelectionIndex(),
 						out = Translate.getLangFromName(outLangsList.getSelection()[0]));
 				to = Translate.langs[in)[1];
 				from = Translate.langs[out)[1];
@@ -206,7 +194,7 @@ public class TranslateSWTUI
 				from = Translate.langs[out][0];
 				comboFrom.select(in);
 			} else if (ev.widget == outLangsList) {
-				Translate.setSelected(in = comboFrom.getSelectionIndex(), 
+				Translate.setSelected(in = comboFrom.getSelectionIndex(),
 						out = Translate.getLangFromName(outLangsList.getSelection()[0]));
 				to = Translate.langs[in][0];
 				from = Translate.langs[out][0];
@@ -246,11 +234,9 @@ public class TranslateSWTUI
 
 	Composite textComp;
 	Composite textCenterComp;
-	
+
 	Composite fromComp;
 	Composite toComp;
-	Button ttsFromBtn;
-	Button ttsToBtn;
 	Button clearOutBtn;
 	Button clearInBtn;
 
@@ -266,18 +252,10 @@ public class TranslateSWTUI
 	//MenuItem langsMenuItem;
 	boolean fullscreenLangs;
 	boolean bingDesign = true;
-	MenuItem engineMenuItem;
-	MenuItem[] menuEngines;
-	MenuItem instMenuItem;
-	MenuItem proxyUrlMenuItem;
-	MenuItem useProxyMenuItem;
 	MenuItem reverseMenuItem;
 	MenuItem uiMenuItem;
-	MenuItem fontMenuItem;
 	MenuItem clearLangsMenuItem;
-	
-	Command ttsincmd;
-	Command ttsoutcmd;
+
 	Command copyincmd;
 	Command pasteincmd;
 	Command copyoutcmd;
@@ -289,8 +267,6 @@ public class TranslateSWTUI
 
 	FontData font;
 
-	boolean ttsPlaying;
-	Player ttsplayer;
 	String outString;
 
 	Shell outLangsShell;
@@ -299,14 +275,13 @@ public class TranslateSWTUI
 	SortedList inLangsList;
 	Command inLangsDoneCmd;
 	Command outLangsDoneCmd;
-	
+
 	long comboInitTime;
 
 	TaskTip dlTask;
 	protected TaskTip errorTask;
-	TaskTip ttstask;
 	private float fontSize;
-	
+
 	public TranslateSWTUI() {
 		new Thread(this, "Main SWT Thread").start();
 	}
@@ -381,8 +356,8 @@ public class TranslateSWTUI
 			shell.forceFocus();
 		}
 		*/
-		if (/* ev.widget == aboutcmd || */ev.widget == aboutMenuItem) {
-			msg("Translate v"+Translate.version+"\nBy shinovon (nnproject)");
+		if (ev.widget == aboutMenuItem) {
+			new TranslateSWTAbout(shell);
 			return;
 		}
 		if (ev.widget == copyOutBtn || ev.widget == copyoutcmd) {
@@ -427,6 +402,8 @@ public class TranslateSWTUI
 			int newOut = comboTo.getSelectionIndex();
 			comboFrom.select(newOut);
 			comboTo.select(newIn);
+			Translate.setSelected(newOut, newIn);
+			translateThread.clearLastInput();
 			to = Translate.langs[newIn][0];
 			from = Translate.langs[newOut][0];
 			String outText = "";
@@ -445,41 +422,6 @@ public class TranslateSWTUI
 			translateThread.schedule();
 			return;
 		}
-		if (ev.widget == ttsFromBtn || ev.widget == ttsincmd) {
-			/*String s = Translate.getCurrentEngine();
-			if (!s.equals("google")) {
-				MessageBox mb = new MessageBox(shell, SWT.ICON_WARNING | SWT.OK);
-				mb.setMessage("TTS is only available for Google");
-				mb.open();
-			} else {*/
-			String ss = inputString;
-			try {
-				inputString = ss = textIn.getText();
-			} catch (Exception e) {
-			}
-			if (ss != null) playTts(from, ss);
-				
-			//}
-			return;
-		}
-		if (ev.widget == ttsToBtn || ev.widget == ttsoutcmd) {
-			/*
-			String s = Translate.getCurrentEngine();
-			if (!s.equals("google")) {
-				MessageBox mb = new MessageBox(shell, SWT.ICON_WARNING | SWT.OK);
-				mb.setMessage("TTS is only available for Google");
-				mb.open();
-			} else {
-			*/
-			String ss = null;
-			try {
-				ss = textOut.getText();
-			} catch (Exception e) {
-			}
-			if (ss != null) playTts(to, ss);
-			//}
-			return;
-		}
 		if (!is93 && ev.widget == fullListMenuItem) {
 			fullscreenLangs = fullListMenuItem.getSelection();
 			saveSets();
@@ -491,47 +433,10 @@ public class TranslateSWTUI
 			}
 			comboTo.dispose();
 			comboTo = null;
-			
+
 			initCombos(false);
-			
+
 			reinit(-1);
-			return;
-		}
-		if (ev.widget == useProxyMenuItem) {
-			Translate.useProxy = useProxyMenuItem.getSelection();
-			saveSets();
-			return;
-		}
-		if (ev.widget == instMenuItem) {
-			QueryDialog dialog = new QueryDialog(shell, SWT.NONE,
-					QueryDialog.STANDARD);
-			dialog.setPromptText("Instance:", Translate.instance);
-			String s = dialog.open();
-			if (s == null) {
-				return;
-			}
-			translateThread.setInstance(Translate.instance = s);
-		    Translate.save();
-		    Translate.deleteAllLangs();
-			translateThread.setDownload();
-			translateThread.now();
-			return;
-		}
-		if (ev.widget == fontMenuItem) {
-			FontDialog fd = new FontDialog(shell);
-			if (font != null) {
-				fd.setFontList(new FontData[] { font });
-			}
-			FontData font = fd.open();
-			if (font != null) {
-				if (textIn != null) {
-					textIn.setFont(new Font(display, font));
-				}
-				if (textOut != null) {
-					textOut.setFont(new Font(display, font));
-				}
-				this.font = font;
-			}
 			return;
 		}
 		if (ev.widget == uiMenuItem) {
@@ -540,109 +445,11 @@ public class TranslateSWTUI
 			reinit(-1);
 			return;
 		}
-		if (ev.widget == proxyUrlMenuItem) {
-			QueryDialog dialog = new QueryDialog(shell, SWT.NONE,
-					QueryDialog.STANDARD);
-			String s = Translate.proxyUrl;
-			if (s == null) s = "";
-			dialog.setPromptText("Proxy URL:", s);
-			s = dialog.open();
-			if (s == null) {
-				return;
-			}
-			translateThread.setProxy(Translate.proxyUrl = s);
-		    Translate.save();
-			return;
-		}
 		if (ev.widget == clearLangsMenuItem) {
 			Translate.deleteAllLangs();
 			translateThread.setDownload();
 			translateThread.now();
 			return;
-		}
-		if (ev.widget instanceof MenuItem) {
-			String engine = ((MenuItem) ev.widget).getText().toLowerCase();
-			Translate.setSelected(comboFrom.getSelectionIndex(), comboTo.getSelectionIndex());
-			Translate.setCurrentEngine(engine);
-			translateThread.setEngine(engine);
-		    Translate.save();
-			if (Translate.needDownload()) {
-				translateThread.setDownload();
-				translateThread.now();
-			} else {
-				try {
-					comboFrom.setItems(Translate.langNames);
-					comboTo.setItems(Translate.langNames);
-					comboFrom.select(Translate.getFromIndex());
-					comboTo.select(Translate.getToIndex());
-					Translate.save();
-				} catch (Exception e2) {
-					e2.printStackTrace();
-				}
-			}
-		}
-	}
-
-	private void playTts(String lang, String s) {
-		if (s.trim().length() == 0) return;
-		if (ttsPlaying) return;
-		ttsPlaying = true;
-		if (ttstask == null)
-			ttstask = new TaskTip(shell, SWT.NONE);
-		ttstask.setText("Listening");
-		ttstask.setVisible(true);
-		try {
-			ByteArrayOutputStream bos = new ByteArrayOutputStream();
-			String url = Translate.instance + "/api/tts/?engine="
-			//+ Translate.getCurrentEngine()
-					+ "google"
-			+ "&lang=" + lang + "&text=" + Translate.encodeURL(s);
-			if (Translate.useProxy && Translate.proxyUrl != null && Translate.proxyUrl.length() > 0) {
-				url = Translate.proxyUrl + Translate.encodeURL(url);
-			}
-			HttpConnection hc = (HttpConnection) Connector.open(url);
-			hc.setRequestMethod("GET");
-			InputStream is = hc.openInputStream();
-			byte[] b = new byte[1024];
-			int i;
-			while ((i = is.read(b)) != -1) {
-				bos.write(b, 0, i);
-			}
-			is.close();
-			hc.close();
-			ttsplayer = Manager.createPlayer(new ByteArrayInputStream(bos.toByteArray()), "audio/mpeg");
-			bos.close();
-			ttsplayer.realize();
-			ttsplayer.prefetch();
-			((VolumeControl) ttsplayer.getControl("VolumeControl")).setLevel(100);
-			ttsplayer.start();
-			ttsplayer.addPlayerListener(this);
-		} catch (Exception e) {
-			e.printStackTrace();
-			ttstask.setVisible(false);
-			ttstask.dispose();
-			ttstask = null;
-			downloadingError(e.toString());
-			ttsPlaying = false;
-		}
-	}
-	
-	public void playerUpdate(Player p, String event, Object eventData) {
-		if (END_OF_MEDIA.equals(event) || STOPPED.equals(event)) {
-			if (ttsplayer == null) return;
-			if (ttstask != null) {
-				display.asyncExec(new Runnable() {
-					public void run() {
-						ttstask.setVisible(false);
-						ttstask.dispose();
-						ttstask = null;
-					}
-				});
-			}
-			ttsPlaying = false;
-			ttsplayer.deallocate();
-			ttsplayer.close();
-			ttsplayer = null;
 		}
 	}
 
@@ -669,7 +476,7 @@ public class TranslateSWTUI
 			}
 		});
 	}
-	
+
 	public Image getResImg(String s) {
 		s = "/" + s + ".png";
 		return new Image(display, TranslateSWTUI.class.getResourceAsStream(s));
@@ -685,14 +492,6 @@ public class TranslateSWTUI
 		} catch (Exception e) {
 		}
 		display = new Display();
-		translateThread.start();
-		translateThread.setEngine(Translate.engine);
-		translateThread.setInstance(Translate.instance);
-		translateThread.setProxy(Translate.proxyUrl);
-		if (Translate.needDownload()) {
-			translateThread.setDownload();
-			translateThread.now();
-		}
 		try {
 			MobileDevice.getMobileDevice().getScreens()[0].addEventListener(this);
 		} catch (Exception e) {
@@ -712,7 +511,7 @@ public class TranslateSWTUI
 		exitcmd.addSelectionListener(this);
 		/*
 		 * String s = System.getProperty("microedition.platform");
-		 * 
+		 *
 		 * if (s != null && s.indexOf("platform_version=3.2") > -1) { Command group = new
 		 * Command(shell, Command.COMMANDGROUP, 1); group.setText("App"); aboutcmd = new
 		 * Command(group, Command.GENERAL, 1); aboutcmd.setText("About");
@@ -752,46 +551,23 @@ public class TranslateSWTUI
 		langsMenuItem.addSelectionListener(this);
 		langsMenuItem.setText("Select languages");
 */
-		engineMenuItem = new MenuItem(setsMenu, SWT.CASCADE);
-		engineMenuItem.setText("Translate engine");
-		Menu enginesMenu = new Menu(shell, SWT.DROP_DOWN);
-		engineMenuItem.setMenu(enginesMenu);
-		String[] engines = Translate.ENGINES;
-		menuEngines = new MenuItem[engines.length];
-		for (int i = 0; i < engines.length; i++) {
-			MenuItem mi = createEngineItem(engines[i], enginesMenu);
-			menuEngines[i] = mi;
-		}
-		instMenuItem = new MenuItem(setsMenu, SWT.PUSH);
-		instMenuItem.setText("Set ST Instance");
-		instMenuItem.addSelectionListener(this);
-		
-		proxyUrlMenuItem = new MenuItem(setsMenu, SWT.PUSH);
-		proxyUrlMenuItem.setText("Set proxy URL");
-		proxyUrlMenuItem.addSelectionListener(this);
-
-		useProxyMenuItem = new MenuItem(setsMenu, SWT.CHECK);
-		useProxyMenuItem.addSelectionListener(this);
-		useProxyMenuItem.setText("Use proxy");
-		useProxyMenuItem.setSelection(Translate.useProxy);
-		
 		clearLangsMenuItem = new MenuItem(setsMenu, SWT.PUSH);
 		clearLangsMenuItem.setText("Refresh languages");
 		clearLangsMenuItem.addSelectionListener(this);
-		
+
 		uiMenuItem = new MenuItem(setsMenu, SWT.CHECK);
 		uiMenuItem.setText("Legacy UI");
 		uiMenuItem.addSelectionListener(this);
 		uiMenuItem.setSelection(bingDesign);
-		
+
 		//fontMenuItem = new MenuItem(setsMenu, SWT.PUSH);
 		//fontMenuItem.setText("Select font");
 		//fontMenuItem.addSelectionListener(this);
-		
+
 		reverseMenuItem = new MenuItem(menu, SWT.PUSH);
 		reverseMenuItem.addSelectionListener(this);
 		reverseMenuItem.setText("Reverse");
-		
+
 		aboutMenuItem = new MenuItem(menu, SWT.PUSH);
 		aboutMenuItem.addSelectionListener(this);
 		aboutMenuItem.setText("About");
@@ -801,20 +577,17 @@ public class TranslateSWTUI
 		init();
 		shell.open();
 		comboReset();
+		translateThread.start();
+		if (Translate.needDownload()) {
+			translateThread.setDownload();
+			translateThread.now();
+		}
 		while (!exiting) {
 			if (!display.readAndDispatch())
 				display.sleep();
 		}
 		display.dispose();
 		translateThread.interrupt();
-	}
-
-	private MenuItem createEngineItem(String s, Menu m) {
-		MenuItem i = new MenuItem(m, SWT.RADIO);
-		i.addSelectionListener(this);
-		i.setText(s);
-		i.setSelection(s.equalsIgnoreCase(Translate.engine));
-		return i;
 	}
 
 	public String getText() {
@@ -863,10 +636,10 @@ public class TranslateSWTUI
 			fillHorizontal.horizontalAlignment = GridData.FILL;
 			fillHorizontal.grabExcessHorizontalSpace = true;
 			fillHorizontal.verticalAlignment = GridData.CENTER;
-	
+
 			centerComp = new Composite(parent, SWT.NONE);
 			RowLayout rowLayout = new RowLayout();
-	
+
 			rowLayout.justify = true;
 			rowLayout.marginTop = 5;
 			rowLayout.marginBottom = 5;
@@ -876,13 +649,13 @@ public class TranslateSWTUI
 			centerComp.setLayout(rowLayout);
 			centerComp.setLayoutData(fillHorizontal);
 		}
-		
+
 		initCombos(false);
 
 		reinit(-1);
 		comboReset();
 	}
-	
+
 	private void initCombos(boolean forceBing) {
 		comboReset();
 		if (comboTo != null) {
@@ -911,10 +684,10 @@ public class TranslateSWTUI
 				fillHorizontal.horizontalAlignment = GridData.FILL;
 				fillHorizontal.grabExcessHorizontalSpace = true;
 				fillHorizontal.verticalAlignment = GridData.CENTER;
-		
+
 				centerComp = new Composite(parent, SWT.NONE);
 				RowLayout rowLayout = new RowLayout();
-		
+
 				rowLayout.justify = true;
 				rowLayout.marginTop = 5;
 				rowLayout.marginBottom = 5;
@@ -934,11 +707,11 @@ public class TranslateSWTUI
 			//	comboStyle |= SWT.READ_ONLY;
 			comboFrom = new Combo(centerComp, comboStyle);
 			comboFrom.setLayoutData(comboLayout);
-	
+
 			reverseBtn = new Button(centerComp, SWT.CENTER);
 			reverseBtn.setText("<>");
 			if (!pc) reverseBtn.setLayoutData(new RowData(40, 44));
-	
+
 			comboTo = new Combo(centerComp, comboStyle);
 			comboTo.setLayoutData(comboLayout);
 		} else {
@@ -949,12 +722,12 @@ public class TranslateSWTUI
 			if (fromComp == null) {
 				fromComp = new Composite(parent, SWT.NONE);
 				toComp = new Composite(parent, SWT.NONE);
-				
+
 				final GridData fillHorizontal = new GridData();
 				fillHorizontal.horizontalAlignment = GridData.FILL;
 				fillHorizontal.grabExcessHorizontalSpace = true;
 				fillHorizontal.verticalAlignment = GridData.CENTER;
-		
+
 				GridLayout gridLayout = new GridLayout();
 				//rowLayout.justify = true;
 				gridLayout.horizontalSpacing = 3;
@@ -965,10 +738,10 @@ public class TranslateSWTUI
 				gridLayout.marginBottom = 0;
 				gridLayout.marginLeft = 0;
 				gridLayout.marginRight = 0;
-				
+
 				toComp.setLayout(gridLayout);
 				toComp.setLayoutData(fillHorizontal);
-				
+
 				fromComp.setLayout(gridLayout);
 				fromComp.setLayoutData(fillHorizontal);
 			}
@@ -979,7 +752,7 @@ public class TranslateSWTUI
 			comboLayout.grabExcessHorizontalSpace = true;
 			comboFrom = new Combo(fromComp, 0);
 			comboFrom.setLayoutData(comboLayout);
-	
+
 			comboTo = new Combo(toComp, 0);
 			comboTo.setLayoutData(comboLayout);
 		}
@@ -996,7 +769,7 @@ public class TranslateSWTUI
 			e.printStackTrace();
 		}
 		comboReset();
-		
+
 	}
 
 	public void reinit(int orientation) {
@@ -1052,13 +825,7 @@ public class TranslateSWTUI
 		if (textComp != null)
 			textComp.dispose();
 		textComp = null;
-		
-		if (ttsFromBtn != null)
-			ttsFromBtn.dispose();
-		ttsFromBtn = null;
-		if (ttsToBtn != null)
-			ttsToBtn.dispose();
-		ttsToBtn = null;
+
 		if (clearOutBtn != null)
 			clearOutBtn.dispose();
 		clearOutBtn = null;
@@ -1068,57 +835,52 @@ public class TranslateSWTUI
 		if (copyInBtn != null)
 			copyInBtn.dispose();
 		copyInBtn = null;
-		
 
-		if (ttsincmd != null) ttsincmd.dispose();
-		ttsincmd = null;
-		if (ttsoutcmd != null) ttsoutcmd.dispose();
-		ttsoutcmd = null;
-		
+
 		if (copyincmd != null) copyincmd.dispose();
 		copyincmd = null;
 		if (pasteincmd != null) pasteincmd.dispose();
 		pasteincmd = null;
-		
+
 		if (copyoutcmd != null) copyoutcmd.dispose();
 		copyoutcmd = null;
 		if (clearoutcmd != null) clearoutcmd.dispose();
 		clearoutcmd = null;
-		
+
 		if (bingDesign || w > h) {
 			if (centerComp == null) {
 				initCombos(true);
 			}
 			if (w > h && w > 500) {
 				// 640x360 (album)
-	
+
 				GridData fillVertical = new GridData();
 				fillVertical.horizontalAlignment = GridData.CENTER;
 				fillVertical.grabExcessVerticalSpace = true;
 				fillVertical.verticalAlignment = GridData.FILL;
-	
+
 				GridLayout layout = new GridLayout();
 				layout.numColumns = 3;
 				textComp = new Composite(parent, SWT.NONE);
 				textComp.setLayout(layout);
 				fill(textComp);
-	
+
 				textIn = new Text(textComp, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textCenterComp = new Composite(textComp, SWT.NONE);
 				textCenterComp.setLayoutData(fillVertical);
 				RowLayout rowLayout = new RowLayout(SWT.VERTICAL);
 				rowLayout.pack = false;
 				rowLayout.wrap = false;
 				textCenterComp.setLayout(rowLayout);
-	
+
 				textOut = new Text(textComp, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
-	
+
 				textIn.moveAbove(textCenterComp);
 				textOut.moveBelow(textCenterComp);
-	
+
 				RowData comboLayout = new RowData();
 				if (is94) {
 					comboLayout.width = 210;
@@ -1128,32 +890,32 @@ public class TranslateSWTUI
 				comboLayout.height = 46;
 				comboFrom.setLayoutData(comboLayout);
 				comboTo.setLayoutData(comboLayout);
-	
+
 				centerComp.moveAbove(textComp);
 				centerComp.layout();
 			} else if (w > h && w > 300) {
 				// 320x240 (album) 9.3*
-	
+
 				textIn = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textOut = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
-	
+
 				RowData comboLayout = new RowData();
 				comboLayout.width = 120;
 				comboLayout.height = 46;
 				comboFrom.setLayoutData(comboLayout);
 				comboTo.setLayoutData(comboLayout);
-	
+
 				centerComp.moveBelow(textIn);
 			} else if (w < 300) {
 				// 240x320 (portrait) 9.3*
 
-	
+
 				textIn = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textOut = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
 				try {
@@ -1163,29 +925,29 @@ public class TranslateSWTUI
 						textOut.setText(to);
 				} catch (Throwable e) {
 				}
-	
+
 				RowData comboLayout = new RowData();
 				comboLayout.width = 90;
 				comboLayout.height = 46;
 				comboFrom.setLayoutData(comboLayout);
 				comboTo.setLayoutData(comboLayout);
-	
+
 				centerComp.moveBelow(textIn);
 			} else {
 				// 360x640 (portrait) and others
-	
+
 				textIn = new Text(parent, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textOut = new Text(parent, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
-	
+
 				RowData comboLayout = new RowData();
 				comboLayout.width = 150;
 				comboLayout.height = 46;
 				comboFrom.setLayoutData(comboLayout);
 				comboTo.setLayoutData(comboLayout);
-	
+
 				centerComp.moveBelow(textIn);
 				centerComp.layout();
 			}
@@ -1195,34 +957,34 @@ public class TranslateSWTUI
 			}
 			if (w > h && w > 500) {
 				// 640x360 (album)
-	
+
 				GridData fillVertical = new GridData();
 				fillVertical.horizontalAlignment = GridData.CENTER;
 				fillVertical.grabExcessVerticalSpace = true;
 				fillVertical.verticalAlignment = GridData.FILL;
-	
+
 				GridLayout layout = new GridLayout();
 				layout.numColumns = 3;
 				textComp = new Composite(parent, SWT.NONE);
 				textComp.setLayout(layout);
 				fill(textComp);
-	
+
 				textIn = new Text(textComp, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textCenterComp = new Composite(textComp, SWT.NONE);
 				textCenterComp.setLayoutData(fillVertical);
 				RowLayout rowLayout = new RowLayout(SWT.VERTICAL);
 				rowLayout.pack = false;
 				rowLayout.wrap = false;
 				textCenterComp.setLayout(rowLayout);
-	
+
 				textOut = new Text(textComp, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
-	
+
 				textIn.moveAbove(textCenterComp);
 				textOut.moveBelow(textCenterComp);
-				
+
 				RowData comboLayout = new RowData();
 				if (is94) {
 					comboLayout.width = 210;
@@ -1232,31 +994,31 @@ public class TranslateSWTUI
 				comboLayout.height = 46;
 				comboFrom.setLayoutData(comboLayout);
 				comboTo.setLayoutData(comboLayout);
-	
+
 				centerComp.moveAbove(textComp);
 				centerComp.layout();
 			} else if (w > h && w > 300) {
 				// 320x240 (album) 9.3*
-	
+
 				textIn = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textOut = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
-	
+
 				RowData comboLayout = new RowData();
 				comboLayout.width = 120;
 				comboLayout.height = 46;
 				comboFrom.setLayoutData(comboLayout);
 				comboTo.setLayoutData(comboLayout);
-	
+
 				centerComp.moveBelow(textIn);
 			} else if (w < 300) {
 				// 240x320 (portrait) 9.3*
-	
+
 				textIn = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textOut = new Text(parent, SWT.BORDER | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
 				try {
@@ -1266,30 +1028,30 @@ public class TranslateSWTUI
 						textOut.setText(to);
 				} catch (Throwable e) {
 				}
-	
+
 				RowData comboLayout = new RowData();
 				comboLayout.width = 90;
 				comboLayout.height = 46;
 				comboFrom.setLayoutData(comboLayout);
 				comboTo.setLayoutData(comboLayout);
-	
+
 			} else {
 				// 360x640 (portrait) and others
-	
-	
+
+
 				textIn = new Text(parent, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI);
 				fill(textIn);
-	
+
 				textOut = new Text(parent, SWT.BORDER | SWT.V_SCROLL | SWT.WRAP | SWT.MULTI | SWT.READ_ONLY);
 				fill(textOut);
-	
+
 				GridData comboLayout = new GridData();
 				//comboLayout.width = pc ? 120 : 150;
 				comboLayout.heightHint = 46;
 				comboLayout.grabExcessHorizontalSpace = true;
 				comboLayout.horizontalAlignment = GridData.FILL;
 				comboFrom.setLayoutData(comboLayout);
-				
+
 				comboTo.setLayoutData(comboLayout);
 /*
 				copyInBtn = new Button(fromComp, SWT.PUSH);
@@ -1302,32 +1064,22 @@ public class TranslateSWTUI
 				if (!pc) clearInBtn.setLayoutData(new GridData(48, 44));
 				clearInBtn.addSelectionListener(this);
 				*/
-				
-				/*
-				ttsFromBtn = new Button(fromComp, SWT.PUSH);
-				ttsFromBtn.setText("TTS");
-				if (!pc) ttsFromBtn.setLayoutData(new GridData(48, 44));
-				ttsFromBtn.addSelectionListener(this);
-				*/
-				
+
+
+
 /*
 				copyOutBtn = new Button(toComp, SWT.PUSH);
 				copyOutBtn.setText("C");
 				if (!pc) copyOutBtn.setLayoutData(new GridData(48, 44));
 				copyOutBtn.addSelectionListener(this);
-				
+
 				clearOutBtn = new Button(toComp, SWT.PUSH);
 				clearOutBtn.setText("X");
 				if (!pc) clearOutBtn.setLayoutData(new GridData(48, 44));
 				clearOutBtn.addSelectionListener(this);
 				*/
-				
-				/*
-				ttsToBtn = new Button(toComp, SWT.PUSH);
-				ttsToBtn.setText("TTS");
-				if (!pc) ttsToBtn.setLayoutData(new GridData(48, 44));
-				ttsToBtn.addSelectionListener(this);
-				*/
+
+
 
 				fromComp.moveAbove(textIn);
 				toComp.moveBelow(textIn);
@@ -1341,30 +1093,22 @@ public class TranslateSWTUI
 			copyincmd.setText("Copy");
 			copyincmd.addSelectionListener(this);
 		}
-		
+
 		pasteincmd = new Command(textIn, Command.GENERAL, 2);
 		pasteincmd.setText("Paste");
 		pasteincmd.addSelectionListener(this);
-		
+
 		if (!is93) {
 			copyoutcmd = new Command(textOut, Command.GENERAL, 3);
 			copyoutcmd.setText("Copy");
 			copyoutcmd.addSelectionListener(this);
 		}
-		
+
 		clearoutcmd  = new Command(textOut, Command.GENERAL, 2);
 		clearoutcmd.setText("Clear");
 		clearoutcmd.addSelectionListener(this);
-		
-		
-		ttsincmd = new Command(textIn, Command.GENERAL, 1);
-		ttsincmd.setText("Listen");
-		ttsincmd.addSelectionListener(this);
-		
-		ttsoutcmd = new Command(textOut, Command.GENERAL, 1);
-		ttsoutcmd.setText("Listen");
-		ttsoutcmd.addSelectionListener(this);
-		
+
+
 		if (is93) { //
 			textIn.addPaintListener(this);
 			textOut.addPaintListener(this);
@@ -1512,21 +1256,21 @@ public class TranslateSWTUI
 	}
 
     public void keyTraversed(TraverseEvent e) {
-    	if (fullscreenLangs && e.doit) {
+		if (fullscreenLangs && e.doit) {
 
 			int in;
 			int out;
 			if (e.widget == inLangsList) {
 
 				comboReset();
-				
+
 				Translate.setSelected(in = Translate.getLangFromName(inLangsList.getSelection()[0]),
 						out = comboTo.getSelectionIndex());
 				to = Translate.langs[in][0];
 				from = Translate.langs[out][0];
 				comboFrom.select(in);
 				Translate.save();
-				
+
 				translateThread.clearLastInput();
 				inLangsList.dispose();
 				inLangsList = null;
@@ -1541,14 +1285,14 @@ public class TranslateSWTUI
 				comboFrom.setVisible(true);
 			} else if (e.widget == outLangsList) {
 				comboReset();
-				
-				Translate.setSelected(in = comboFrom.getSelectionIndex(), 
+
+				Translate.setSelected(in = comboFrom.getSelectionIndex(),
 						out = Translate.getLangFromName(outLangsList.getSelection()[0]));
 				to = Translate.langs[in][0];
 				from = Translate.langs[out][0];
 				comboTo.select(out);
 				Translate.save();
-				
+
 				translateThread.clearLastInput();
 				outLangsList.dispose();
 				outLangsList = null;
@@ -1563,7 +1307,7 @@ public class TranslateSWTUI
 				comboTo.setVisible(true);
 			}
 			translateThread.schedule();
-    	}
+		}
     }
 
 	public void focusGained(FocusEvent e) {
@@ -1615,7 +1359,7 @@ public class TranslateSWTUI
 	public void focusLost(FocusEvent e) {
 
 	}
-	
+
 	public void comboReset() {
 		comboInitTime = System.currentTimeMillis();
 	}

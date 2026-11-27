@@ -121,15 +121,9 @@ public class Translate extends MIDlet {
 		{"ko", "한국어 (Korean)"}
 	};
 	
-	public static final String[] ENGINES = new String[] {
-			"Google",
-			"iCIBA",
-			"Reverso"
-	};
-
 	public static String[][] langs = new String[][] {
-		{"ru", "Russian"},
-		{"en", "English"}
+		{"en", "English"},
+		{"de", "German"}
 	};
 
 	private static String[] lastFrom;
@@ -142,15 +136,8 @@ public class Translate extends MIDlet {
 	private static ITranslateUI ui;
 	static String version;
 	
-	// settings
-	public static String engine = "google";
-	public static String instance = "https://simplytranslate.org";
-	public static String proxyUrl = "http://nnproject.cc/hproxy.php?";
-	public static boolean useProxy = true;
-	public static boolean blackberryWifi;
-	
-	public static boolean blackberry;
-	
+	static String proxyUrl;
+
 	// region MIDlet
 
 	public Translate() {
@@ -168,23 +155,15 @@ public class Translate extends MIDlet {
 	protected void startApp() {
 		if (started) return;
 		started = true;
+		version = getAppProperty("MIDlet-Version");
+		proxyUrl = getAppProperty("Translate-Proxy-URL");
 		try {
-			version = getAppProperty("MIDlet-Version");
-			{
-				String p = System.getProperty("microedition.platform");
-				blackberry = p != null && p.toLowerCase().startsWith("blackberry");
-			}
 			RecordStore r = RecordStore.openRecordStore("gtsl", false);
 			String t = new String(r.getRecord(1), "UTF-8");
 			r.closeRecordStore();
 			String[] a = split(t, ',');
-			engine = a[0];
-			lastFrom = new String[] { a[1], null };
-			lastTo = new String[] { a[2], null };
-			instance = a[3];
-			proxyUrl = a[4];
-			useProxy = a.length < 6 || "true".equals(a[5]);
-			blackberryWifi = a.length >= 7 && "true".equals(a[6]);
+			lastFrom = new String[] { a[0], null };
+			lastTo = new String[] { a[1], null };
 			loadCachedLangs();
 			updateLangs();
 			getFromIndex();
@@ -193,16 +172,12 @@ public class Translate extends MIDlet {
 			e.printStackTrace();
 			updateLangs();
 		}
-//#ifdef NO_SWT
-//#		ui = new TranslateLCDUI();
-//#else
 		try {
 			Class.forName("org.eclipse.ercp.swt.mobile.MobileShell");
 			ui = SWTUILayer.init();
-		} catch (Throwable e) {
+		} catch (Throwable unavailable) {
 			ui = new TranslateLCDUI();
 		}
-//#endif
 	}
 	
 	// endregion
@@ -213,14 +188,7 @@ public class Translate extends MIDlet {
 		} catch (Exception e) {
 		}
 		try {
-			String s = engine + ',' +
-				lastFrom[0] + ',' +
-				lastTo[0] + ',' +
-				instance + ',' +
-				proxyUrl + ',' +
-				useProxy + ',' +
-				blackberryWifi + ','
-			;
+			String s = lastFrom[0] + ',' + lastTo[0];
 			RecordStore r = RecordStore.openRecordStore("gtsl", true);
 			byte[] b = s.getBytes("UTF-8");
 			r.addRecord(b, 0, b.length);
@@ -242,7 +210,7 @@ public class Translate extends MIDlet {
 	public static int getToIndex() {
 		int i = findIndex(lastTo);
 		if (i == -1) {
-			i = findIndex(new String[] {"ru", "russian"});
+			i = findIndex(new String[] {"de", "german"});
 		}
 		lastTo = langs[i];
 		return i;
@@ -264,17 +232,9 @@ public class Translate extends MIDlet {
 		lastTo = langs[to];
 	}
 	
-	public static void setCurrentEngine(String e) {
-		engine = e;
-		if (!needDownload()) {
-			loadCachedLangs();
-			updateLangs();
-		}
-	}
-	
 	public static boolean needDownload() {
 		try {
-			RecordStore r = RecordStore.openRecordStore("gt_"+engine, false);
+			RecordStore r = RecordStore.openRecordStore("languages", false);
 			r.closeRecordStore();
 			return false;
 		} catch (Exception ignored) {}
@@ -283,7 +243,7 @@ public class Translate extends MIDlet {
 
 	private static void loadCachedLangs() {
 		try {
-			RecordStore r = RecordStore.openRecordStore("gt_"+engine, false);
+			RecordStore r = RecordStore.openRecordStore("languages", false);
 			try {
 				String t = new String(r.getRecord(1), "UTF-8");
 				String[] a = split(t, ';');
@@ -302,7 +262,7 @@ public class Translate extends MIDlet {
 
 	private static void saveLangs() {
 		try {
-			RecordStore.deleteRecordStore("gt_"+engine);
+			RecordStore.deleteRecordStore("languages");
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -312,7 +272,7 @@ public class Translate extends MIDlet {
 				s += langs[i][0] + "," + langs[i][1];
 				if (i != langs.length - 1) s += ";";
 			}
-			RecordStore r = RecordStore.openRecordStore("gt_"+engine, true);
+			RecordStore r = RecordStore.openRecordStore("languages", true);
 			byte[] b = s.getBytes("UTF-8");
 			r.addRecord(b, 0, b.length);
 			r.closeRecordStore();
@@ -357,18 +317,10 @@ public class Translate extends MIDlet {
 	
 	public static void deleteAllLangs() {
 		try {
-			String[] s = RecordStore.listRecordStores();
-			for (int i = 0; i < s.length; i++) {
-				String x = s[i];
-				if (x.startsWith("gt_")) {
-					try {
-						RecordStore.deleteRecordStore(x);
-					} catch (Exception ignored) {}
-				}
-			}
+			RecordStore.deleteRecordStore("languages");
 		} catch (Exception ignored) {}
 	}
-	
+
 	public static String encodeURL(String s) {
 		StringBuffer sbuf = new StringBuffer();
 		int len = s.length();
@@ -410,7 +362,10 @@ public class Translate extends MIDlet {
 		ByteArrayOutputStream b = null;
 		try {
 			con.setRequestMethod("GET");
-			con.getResponseCode();
+			int status = con.getResponseCode();
+			if (status != HttpConnection.HTTP_OK) {
+				throw new IOException("HTTP " + status);
+			}
 			is = con.openInputStream();
 			b = new ByteArrayOutputStream();
 			byte[] buf = new byte[4096];
@@ -427,11 +382,8 @@ public class Translate extends MIDlet {
 	}
 
 	public static ContentConnection open(String url) throws IOException {
-		if (blackberry && blackberryWifi) {
-			url = url.concat(";deviceside=true;interface=wifi");
-		}
 		ContentConnection con = (ContentConnection) Connector.open(url);
-		((HttpConnection) con).setRequestProperty("User-Agent", "TranslateApp/" + version + " (https://github.com/shinovon)");
+		((HttpConnection) con).setRequestProperty("User-Agent", "15pmm01-Translate/" + version);
 		return con;
 	}
 	

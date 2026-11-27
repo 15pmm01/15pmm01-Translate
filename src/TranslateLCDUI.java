@@ -2,23 +2,15 @@
  * Copyright (c) 2021-2026 Arman Jussupgaliyev
  */
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 
-import javax.microedition.io.HttpConnection;
 import javax.microedition.lcdui.*;
-import javax.microedition.media.Manager;
-import javax.microedition.media.Player;
-import javax.microedition.media.PlayerListener;
-import javax.microedition.media.control.VolumeControl;
 
 //#ifndef NO_NOKIAUI
 import com.nokia.mid.ui.Clipboard;
 //#endif
 
-public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, ItemCommandListener, ItemStateListener, PlayerListener {
+public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, ItemCommandListener, ItemStateListener {
 
 	private Display display;
 	private Form mainForm;
@@ -26,14 +18,12 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 	private static final Command exitCmd = new Command("Exit", Command.EXIT, 1);
 	private static final Command translateCmd = new Command("Translate", Command.OK, 3);
 	private static final Command reverseCmd = new Command("Reverse", Command.SCREEN, 5);
-	private static final Command settingsCmd = new Command("Settings", Command.SCREEN, 6);
 	private static final Command aboutCmd = new Command("About", Command.SCREEN, 7);
-	private static final Command clearLangsCmd = new Command("Clear langs cache", Command.SCREEN, 8);
+	private static final Command clearLangsCmd = new Command("Refresh languages", Command.SCREEN, 8);
 	
 	private static final Command setLangInCmd = new Command("Change", Command.OK, 1);
 	private static final Command setLangOutCmd = new Command("Change", Command.OK, 1);
 	
-	private static final Command ttsCmd = new Command("Listen", Command.ITEM, 4);
 //#ifndef NO_NOKIAUI
 	private static final Command copyCmd = new Command("Copy", Command.ITEM, 2);
 	private static final Command pasteCmd = new Command("Paste", Command.ITEM, 3);
@@ -63,14 +53,6 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 	private String to;
 	private String inputText;
 	
-	private boolean ttsPlaying;
-	private Player ttsplayer;
-	private Form settingsForm;
-	private ChoiceGroup engineChoice;
-	private TextField instanceField;
-	private TextField proxyField;
-	private ChoiceGroup proxyChoice;
-	
 	public TranslateLCDUI() {
 		new Thread(this).start();
 	}
@@ -97,19 +79,10 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 		
 		updateLangs();
 		
-		translateThread.start();
-		translateThread.setEngine(Translate.engine);
-		translateThread.setInstance(Translate.instance);
-		translateThread.setProxy(Translate.proxyUrl);
-		if (Translate.needDownload()) {
-			translateThread.setDownload();
-			translateThread.now();
-		}
 		
-		mainForm = new Form("Translate v2");
+		mainForm = new Form("15pmm01 Translate");
 		mainForm.addCommand(translateCmd);
 		mainForm.addCommand(exitCmd);
-		mainForm.addCommand(settingsCmd);
 		mainForm.addCommand(aboutCmd);
 		mainForm.addCommand(reverseCmd);
 		mainForm.addCommand(clearLangsCmd);
@@ -118,7 +91,6 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 		
 		mainForm.append(inField = new TextField("Input", "", 500, TextField.ANY));
 		inField.setItemCommandListener(this);
-		inField.addCommand(ttsCmd);
 //#ifndef NO_NOKIAUI
 		if (clipboard) {
 			inField.addCommand(copyCmd);
@@ -126,9 +98,8 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 		}
 //#endif
 		
-		mainForm.append(outField = new TextField("Output", "", 500, TextField.ANY | TextField.UNEDITABLE));
+		mainForm.append(outField = new TextField("Output", "", 2000, TextField.ANY | TextField.UNEDITABLE));
 		outField.setItemCommandListener(this);
-		outField.addCommand(ttsCmd);
 //#ifndef NO_NOKIAUI
 		if (clipboard) {
 			outField.addCommand(copyCmd);
@@ -137,15 +108,26 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 		
 		mainForm.append(setLangInBtn = new StringItem("", "", StringItem.BUTTON));
 		setLangInBtn.setText("In: " + Translate.langs[listLangIn.getSelectedIndex()][1]);
-		setLangInBtn.setLayout(Item.LAYOUT_EXPAND | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_NEWLINE_BEFORE);
+		setLangInBtn.setLayout(Item.LAYOUT_NEWLINE_BEFORE);
 		setLangInBtn.setDefaultCommand(setLangInCmd);
 		setLangInBtn.setItemCommandListener(this);
+		StringItem reverseButton = new StringItem(null, "<>", StringItem.BUTTON);
+		reverseButton.setLayout(Item.LAYOUT_CENTER);
+		reverseButton.setDefaultCommand(reverseCmd);
+		reverseButton.setItemCommandListener(this);
+		mainForm.append(reverseButton);
+
 		mainForm.append(setLangOutBtn = new StringItem("", "", StringItem.BUTTON));
 		setLangOutBtn.setText("Out: " + Translate.langs[listLangOut.getSelectedIndex()][1]);
-		setLangOutBtn.setLayout(Item.LAYOUT_EXPAND | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_NEWLINE_BEFORE);
+		setLangOutBtn.setLayout(Item.LAYOUT_NEWLINE_AFTER);
 		setLangOutBtn.setDefaultCommand(setLangOutCmd);
 		setLangOutBtn.setItemCommandListener(this);
 		display.setCurrent(mainForm);
+		translateThread.start();
+		if (Translate.needDownload()) {
+			translateThread.setDownload();
+			translateThread.now();
+		}
 	}
 
 	public String getText() {
@@ -156,7 +138,7 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 	}
 
 	public void setText(String s) {
-		outField.setString(s);
+		outField.setString(s.length() <= outField.getMaxSize() ? s : s.substring(0, outField.getMaxSize()));
 	}
 
 	public String getFromLang() {
@@ -208,49 +190,13 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 			to = Translate.langs[Translate.getToIndex()][0];
 			setLangInBtn.setText("In: " + Translate.langs[Translate.getFromIndex()][1]);
 			setLangOutBtn.setText("Out: " + Translate.langs[Translate.getToIndex()][1]);
+			translateThread.clearLastInput();
+			Translate.save();
 			display.setCurrent(mainForm);
 			return;
 		}
 		if (c == exitCmd) {
 			exit();
-			return;
-		}
-		if (c == settingsCmd) {
-			if (settingsForm == null) {
-				settingsForm = new Form("Settings");
-				settingsForm.addCommand(backCmd);
-				settingsForm.setCommandListener(this);
-				
-				String[] engines = Translate.ENGINES;
-				String curEngine = Translate.engine;
-				engineChoice = new ChoiceGroup("Translate engine", Choice.POPUP, engines, null);
-				for (int i = 0; i < engines.length; i++) {
-					if (engines[i].equalsIgnoreCase(curEngine)) {
-						engineChoice.setSelectedIndex(i, true);
-						break;
-					}
-				}
-				settingsForm.append(engineChoice);
-				
-				instanceField = new TextField("Instance", Translate.instance, 100, TextField.ANY);
-				settingsForm.append(instanceField);
-				
-				proxyField = new TextField("Proxy URL", Translate.proxyUrl, 100, TextField.ANY);
-				settingsForm.append(proxyField);
-				
-				String[] settings;
-				if (Translate.blackberry) {
-					settings = new String[] { "Use proxy", "Use Wi-Fi" };
-				} else {
-					settings = new String[] { "Use proxy" };
-				}
-				
-				proxyChoice = new ChoiceGroup("", ChoiceGroup.MULTIPLE, settings, null);
-				proxyChoice.setSelectedIndex(0, Translate.useProxy);
-				if (Translate.blackberry) proxyChoice.setSelectedIndex(1, Translate.blackberryWifi);
-				settingsForm.append(proxyChoice);
-			}
-			display.setCurrent(settingsForm);
 			return;
 		}
 		if (c == aboutCmd) {
@@ -260,34 +206,27 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 			StringItem s;
 			try {
 				f.append(new ImageItem(null, Image.createImage("/icon.png"), Item.LAYOUT_LEFT, null));
-				s = new StringItem(null, "Translate v" + Translate.version);
+				s = new StringItem(null, "15pmm01 Translate " + Translate.version);
 				s.setFont(Font.getFont(0, 0, Font.SIZE_LARGE));
 				s.setLayout(Item.LAYOUT_LEFT | Item.LAYOUT_VCENTER);
 				f.append(s);
 			} catch (IOException ignored) {}
-			s = new StringItem(null, "J2ME online translator app\n\n");
+			s = new StringItem(null, "Uses Microsoft Translator");
 			s.setFont(Font.getDefaultFont());
 			s.setLayout(Item.LAYOUT_NEWLINE_BEFORE | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_LEFT);
 			f.append(s);
-			s = new StringItem("Developed by", "shinovon");
+			s = new StringItem("15pmm01 edition by", "Petar Marinov");
 			s.setLayout(Item.LAYOUT_NEWLINE_BEFORE | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_LEFT);
 			f.append(s);
-			s = new StringItem("Web", "nnproject.cc", Item.HYPERLINK);
+			s = new StringItem(null, "Made with AI assistance.");
 			s.setLayout(Item.LAYOUT_NEWLINE_BEFORE | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_LEFT);
-			s.setDefaultCommand(hyperlinkCmd);
-			s.setItemCommandListener(this);
 			f.append(s);
-			s = new StringItem("Donate", "boosty.to/nnproject/donate", Item.HYPERLINK);
+			appendAboutLink(f, "Website", "http://15pmm01.com/");
+			appendAboutLink(f, "GitHub", "https://github.com/15pmm01");
+			s = new StringItem("Original nnproject app by", "shinovon (Arman Jussupgaliyev)");
 			s.setLayout(Item.LAYOUT_NEWLINE_BEFORE | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_LEFT);
-			s.setDefaultCommand(hyperlinkCmd);
-			s.setItemCommandListener(this);
 			f.append(s);
-			s = new StringItem("Chat", "t.me/nnmidletschat", Item.HYPERLINK);
-			s.setLayout(Item.LAYOUT_NEWLINE_BEFORE | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_LEFT);
-			s.setDefaultCommand(hyperlinkCmd);
-			s.setItemCommandListener(this);
-			f.append(s);
-			
+			appendAboutLink(f, "Original project", "http://nnproject.cc/bingt/");
 			display.setCurrent(f);
 			return;
 		}
@@ -299,58 +238,49 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 			return;
 		}
 		if (c == backCmd) {
-			if (d == settingsForm) {
-				String engine = Translate.ENGINES[engineChoice.getSelectedIndex()].toLowerCase();
-				String inst = instanceField.getString();
-				String proxy = proxyField.getString();
-				Translate.useProxy = proxyChoice.isSelected(0);
-				if (Translate.blackberry) Translate.blackberryWifi = proxyChoice.isSelected(1);
-				
-				if (!inst.equals(Translate.instance)) {
-					Translate.instance = inst;
-				    Translate.deleteAllLangs();
-					Translate.setCurrentEngine(engine);
-					Translate.proxyUrl = proxy;
-					translateThread.setInstance(inst);
-					translateThread.setEngine(engine);
-					translateThread.setProxy(proxy);
-					translateThread.setDownload();
-					translateThread.now();
-				} else {
-					Translate.setSelected(listLangIn.getSelectedIndex(), listLangOut.getSelectedIndex());
-					Translate.setCurrentEngine(engine);
-					Translate.proxyUrl = proxy;
-					translateThread.setEngine(engine);
-					translateThread.setProxy(proxy);
-					if (Translate.needDownload()) {
-						translateThread.setDownload();
-						translateThread.now();
-					} else {
-						updateLangs();
-					}
-				}
-				Translate.save();
-			}
 			display.setCurrent(mainForm);
 			return;
 		}
 		if (c == reverseCmd) {
-			int n1 = listLangIn.getSelectedIndex();
-			int n2 = listLangOut.getSelectedIndex();
-			listLangIn.setSelectedIndex(n2, true);
-			listLangOut.setSelectedIndex(n1, true);
-			from = Translate.langs[n2][0];
-			to = Translate.langs[n1][0];
-			inField.setString(inputText = outField.getString());
-			outField.setString("");
-			setLangInBtn.setText("In: " + Translate.langs[n2][1]);
-			setLangOutBtn.setText("Out: " + Translate.langs[n1][1]);
-			translateThread.schedule();
-			return;
+			reverseTranslation();
 		}
 	}
 
+	private void reverseTranslation() {
+		String reversedText = outField.getString();
+		if (reversedText.length() > inField.getMaxSize()) {
+			msg("The translation is too long to use as input.");
+			return;
+		}
+		int oldFrom = listLangIn.getSelectedIndex();
+		int oldTo = listLangOut.getSelectedIndex();
+		listLangIn.setSelectedIndex(oldTo, true);
+		listLangOut.setSelectedIndex(oldFrom, true);
+		Translate.setSelected(oldTo, oldFrom);
+		translateThread.clearLastInput();
+		from = Translate.langs[oldTo][0];
+		to = Translate.langs[oldFrom][0];
+		inField.setString(reversedText);
+		inputText = reversedText;
+		outField.setString("");
+		setLangInBtn.setText("In: " + Translate.langs[oldTo][1]);
+		setLangOutBtn.setText("Out: " + Translate.langs[oldFrom][1]);
+		translateThread.schedule();
+	}
+
+	private void appendAboutLink(Form form, String label, String url) {
+		StringItem link = new StringItem(label, url, Item.HYPERLINK);
+		link.setLayout(Item.LAYOUT_NEWLINE_BEFORE | Item.LAYOUT_NEWLINE_AFTER | Item.LAYOUT_LEFT);
+		link.setDefaultCommand(hyperlinkCmd);
+		link.setItemCommandListener(this);
+		form.append(link);
+	}
+
 	public void commandAction(Command c, Item item) {
+		if (c == reverseCmd) {
+			reverseTranslation();
+			return;
+		}
 		if (c == setLangInCmd) {
 			display.setCurrent(listLangIn);
 			return;
@@ -359,15 +289,9 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 			display.setCurrent(listLangOut);
 			return;
 		}
-		if (c == ttsCmd) {
-			String s = ((TextField)item).getString();
-			if (s == null) return;
-			playTts(item == inField ? from : to, s);
-			return;
-		}
 		if (c == hyperlinkCmd) {
 			try {
-				if (Translate.midlet.platformRequest("http://" + ((StringItem) item).getText()))
+				if (Translate.midlet.platformRequest(((StringItem) item).getText()))
 					Translate.midlet.notifyDestroyed();
 			} catch (Exception ignored) {}
 			return;
@@ -420,7 +344,7 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 	}
 
 	public void setDownloading(boolean b) {
-		mainForm.setTicker(b ? new Ticker("Loading TranslateMIDlet..") : null);
+		mainForm.setTicker(b ? new Ticker("Loading languages...") : null);
 	}
 
 	public void downloadingError(String s) {
@@ -447,55 +371,4 @@ public class TranslateLCDUI implements Runnable, ITranslateUI, CommandListener, 
 		mainForm.setTicker(b ? new Ticker("Translating..") : null);
 	}
 	
-	private void playTts(String lang, String s) {
-		if (s.trim().length() == 0) return;
-		if (ttsPlaying) return;
-		ttsPlaying = true;
-		mainForm.setTicker(new Ticker("Listening.."));
-		try {
-			ByteArrayOutputStream bos = new ByteArrayOutputStream();
-			String url = Translate.instance + "/api/tts/?engine="
-			//+ TranslateMIDlet.getCurrentEngine()
-					+ "google"
-			+ "&lang=" + lang + "&text=" + Translate.encodeURL(s);
-			if (Translate.proxyUrl != null && Translate.proxyUrl.length() > 0) {
-				url = Translate.proxyUrl + Translate.encodeURL(url);
-			}
-			HttpConnection hc = (HttpConnection) Translate.open(url);
-			InputStream is = hc.openInputStream();
-			byte[] b = new byte[1024];
-			int i;
-			while ((i = is.read(b)) != -1) {
-				bos.write(b, 0, i);
-			}
-			is.close();
-			hc.close();
-			ttsplayer = Manager.createPlayer(new ByteArrayInputStream(bos.toByteArray()), "audio/mpeg");
-			bos.close();
-			ttsplayer.realize();
-			ttsplayer.prefetch();
-			((VolumeControl) ttsplayer.getControl("VolumeControl")).setLevel(100);
-			ttsplayer.start();
-			ttsplayer.addPlayerListener(this);
-		} catch (Exception e) {
-			e.printStackTrace();
-			ttsPlaying = false;
-			mainForm.setTicker(null);
-			downloadingError(e.toString());
-		}
-	}
-	
-	public void playerUpdate(Player p, String event, Object eventData) {
-		if (END_OF_MEDIA.equals(event) || STOPPED.equals(event)) {
-			if (ttsplayer == null) return;
-			if (ttsPlaying) {
-				mainForm.setTicker(null);
-			}
-			ttsPlaying = false;
-			ttsplayer.deallocate();
-			ttsplayer.close();
-			ttsplayer = null;
-		}
-	}
-
 }

@@ -1,4 +1,0 @@
-eclipse.preferences.version=1
-obfuscate_use_project=true
-proguard_options=-dontusemixedcaseclassnames -dontnote -defaultpackage '' -microedition -dontoptimize -dontwarn
-proguard_use_specified=true
